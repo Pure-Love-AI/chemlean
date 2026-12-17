@@ -1,9 +1,9 @@
-# ChemLean — by Pure Love
+# ChemLean — by Pure Love AI
 
 > Proof-checked premises for AI science claims.
 
-Released under **Pure Love**. Maintained by Suat (`suatb`).
-Credit line: *"Built by Suat, with Murinchack, at Pure Love."*
+Built by **Suat** ([@Suat-B](https://github.com/Suat-B)) and **Murinchack** at Pure Love AI.
+See [`AUTHORS.md`](AUTHORS.md).
 
 ChemLean core (v1 infrastructure) + draft-and-check loop (Q2).
 
@@ -71,7 +71,8 @@ No external dependencies for v1.
 | `ChemLean/Draft.lean` | Draft-and-check: `DraftStep` data, `checkStep`/`checkPath` with proved soundness+completeness, honest witnesses, promotion |
 | `ChemLean/Propose.lean` | Untrusted fuel-bounded DFS proposer over candidate libraries + verifier gate (`proposeVerified`) with proved soundness |
 | `ChemLean/Context.lean` | Context steps (v2): active-only drafts, `eraseAll` decomposition, apply bridge proving spectators cancel, promotion to `BalancedReaction` |
-| `ChemLean/Benchmarks.lean` | Runnable benchmark instances B1–B12: verified paths (incl. two-step chain), context promotion, diagnosed rejections, proved impossibility, adversarial library |
+| `ChemLean/ContextPropose.lean` | Context proposer (v2 search): active-only DFS by erasure, replay gate (`proposeContextVerified`), proved soundness + reachability (spectators cancel at every step) |
+| `ChemLean/Benchmarks.lean` | Runnable benchmark instances B1–B15: verified paths (incl. two-step chains), context search + rejection, diagnosed rejections, proved impossibility, adversarial libraries |
 | `docs/FIRST_PRINCIPLES.md` | Design principles and trade-offs |
 | `docs/BLUEPRINT_AZ.md` | A–Z roadmap: concept, home module, status, acceptance evidence |
 | `docs/ROADMAP_2027.md` | 2027 plan: audit layer for AI science claims (Q1 Mathlib migration, Q2 this loop, Q3 agent env, Q4 release) |
@@ -89,8 +90,10 @@ every call re-evaluates in the kernel).
 ```sh
 python mcp/purelove_chemlean_mcp.py
 # tools:
-#   check_draft     {reactants: [...], products: [...]}  -> accepted | elementMismatch | chargeMismatch
-#   propose_verified {library: [...], start, target, fuel} -> verified_path | not_found | rejected
+#   check_draft        {reactants: [...], products: [...]}  -> accepted | elementMismatch | chargeMismatch
+#   propose_verified   {library: [...], start, target, fuel} -> verified_path | not_found | rejected
+#   propose_context    {library: [...], start, target, fuel} -> active-only steps by erasure (spectators untouched)
+#   check_context_step {draft: {...}, state: [...]}         -> applicability + active balance for one context step
 ```
 
 Molecule arguments are element-symbol lists, e.g. `["H","H"]` for H₂,
@@ -114,9 +117,12 @@ and a runnable smoke test.
 | B10 | two-step isomer chain (3 distinct states) | verified (2 steps) |
 | B11 | two-step atoms-distinct chain via MCP | verified_path + rendered path |
 | B12 | context step in busy state | promoted, spectators preserved |
+| B13 | context search, active-only 2-step | verified, spectators untouched |
+| B14 | context adversarial active step | rejected: active elementMismatch O 0 1 |
+| B15 | context step, active reactant absent | rejected: reactantMissing |
 
 Dataset mirror for agent discovery: `datasets/chemlean_benchmarks.jsonl`
-(B1–B12) + Hugging Face card in `datasets/README.md`.
+(B1–B15) + Hugging Face card in `datasets/README.md`.
 Live dataset: https://huggingface.co/datasets/suatb/chemlean-benchmarks
 
 ## License

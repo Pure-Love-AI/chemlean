@@ -41,6 +41,44 @@ the checker reason (including failing step index). `not_found` means
 "no path within fuel" — impossibility is a separate counts proof
 (benchmark B8), never inferred from search failure.
 
+### `propose_context`
+
+Context-step search: each library step names only its **active**
+molecules; the state is rewritten by erasing the active reactants
+(spectators ride along untouched) and appending the active products.
+The gate replays every step (applicability + active balance) before
+returning the path.
+
+```json
+{"library": [{"reactants": [["C","O"],["H","H"]],
+              "products": [["C","H","H","O"]],
+              "premise": "CO + H2 -> CH2O (context)"},
+             {"reactants": [["C","H","H","O"],["H","H"]],
+              "products": [["C","H","H","H","H","O"]],
+              "premise": "CH2O + H2 -> CH4O (context)"}],
+ "start": [["C","O"],["H","H"],["H","H"]],
+ "target": [["C","H","H","H","H","O"]], "fuel": 4}
+```
+
+Returns `verified_path` with `steps`, `path` (rendered premise lines)
+and `rendered`; `not_found`; or `rejected_by_verifier` with
+`stepIndex` and an active-part witness (`elementMismatch`,
+`chargeMismatch`, `reactantMissing`).
+
+### `check_context_step`
+
+Kernel-check **one** active-only draft against a state (erasure
+applicability + active balance), e.g.:
+
+```json
+{"draft": {"reactants": [["H","H"]], "products": [["H","H"]],
+           "premise": "no-op needing hydrogen"},
+ "state": [["O","H","H"], ["C","O"]]}
+```
+
+→ `{"accepted": false, "reason": "reactantMissing", "scope": "context"}`.
+Accepted active-unbalanced drafts return the element/charge witness.
+
 ## Smoke test (Windows)
 
 ```powershell

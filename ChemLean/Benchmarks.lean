@@ -1,6 +1,7 @@
 import ChemLean.Examples
 import ChemLean.Propose
 import ChemLean.Context
+import ChemLean.ContextPropose
 
 namespace ChemLean.Benchmarks
 
@@ -248,6 +249,78 @@ theorem bench_catalyst_context_conserves (e : Element)
     sideCount busyState e = sideCount [product, enzymeMock, h2o, glucose] e :=
   (catalystContextDraft.promote busyState [enzymeMock, h2o, glucose]
     bench_catalyst_context_checks bench_catalyst_context_erase).count_eq he
+
+/-- B13 (context search): active-only steps traversing a busy state.
+Two context candidates: substrate → product, product → product2.
+Start = substrate + enzyme + water + glucose spectators; target =
+product2 + same spectators. Whole-side search could never take these
+steps (its reactants include no spectators); context search erases
+only the active molecule at each step. Proved by `decide` on the
+exact two-step path. -/
+def contextStep1 : ContextCandidate :=
+  ⟨[substrate], [product], "step1: E-catalyzed isomerization (active only)"⟩
+
+def contextStep2 : ContextCandidate :=
+  ⟨[product], [product2], "step2: second isomerization (active only)"⟩
+
+def contextLib : List ContextCandidate := [contextStep1, contextStep2]
+
+theorem contextLib_balanced : ContextLibraryBalanced contextLib := by
+  intro c hc
+  simp only [contextLib, List.mem_cons, List.not_mem_nil, or_false] at hc
+  rcases hc with rfl | rfl <;> decide
+
+theorem bench_context_two_step_search :
+    proposeContextVerified contextLib 3 busyState
+        [product2, enzymeMock, h2o, glucose]
+      = .verified [contextStep1, contextStep2] := by
+  decide
+
+/-- B13 strong soundness: the verified context search is a core
+`Reachable` chain — spectators cancel at every step by the apply
+bridge, so full conservation holds. -/
+theorem bench_context_two_step_conserves (e : Element)
+    (he : e ∈ allElements) :
+    sideCount busyState e
+      = sideCount [product2, enzymeMock, h2o, glucose] e :=
+  (proposeContextVerified_reachable contextLib_balanced
+    bench_context_two_step_search).sideCount_eq he
+
+/-- B14 (adversarial context library): an active-unbalanced step
+(active H₂ → H₂O) in a context candidate. Search applies it
+(erasure succeeds: H₂ is in [H₂, substrate]), but the context gate's
+replay rejects the active part with the element witness. -/
+def badContextLib : List ContextCandidate :=
+  [ ⟨[h2], [h2o], "hallucinated active step H2 -> H2O (context)"⟩ ]
+
+theorem bench_badContext_rejected :
+    proposeContextVerified badContextLib 2 [h2, substrate] [h2o, substrate]
+      = .rejectedByVerifier
+          (.stepRejected 0
+            (.activeRejected (.elementMismatch .O 0 1))) := by
+  decide
+
+/-- B14 dual: the bad context library fails the invariant. -/
+theorem bench_badContextLib_not_balanced :
+    ¬ ContextLibraryBalanced badContextLib := by
+  intro h
+  have hc : (⟨[h2], [h2o],
+      "hallucinated active step H2 -> H2O (context)"⟩ : ContextCandidate)
+        ∈ badContextLib := by
+    simp [badContextLib]
+  have h1 := h _ hc
+  exact absurd h1 (by decide : ¬ balancedBool [h2] [h2o] = true)
+
+/-- B15 (context applicability failure): a context step whose active
+reactant is absent is rejected at replay with `reactantMissing`
+before any balance verdict — search reported notFound, so this tests
+the checker side directly. -/
+theorem bench_context_missing_reactant :
+    checkContextStepAt
+        (⟨[h2], [h2], "no-op needing hydrogen"⟩ : ContextCandidate)
+        [h2o, substrate]
+      = some (.reactantMissing h2) := by
+  decide
 
 /-- Honest labeling: the bad library does *not* satisfy the invariant
 (the prove-by-decide dual of benchLib_balanced). -/

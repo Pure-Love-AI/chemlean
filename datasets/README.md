@@ -20,7 +20,7 @@ candidate chemistry as data; a kernel-checked Lean verifier accepts
 it or rejects it with named, proved witnesses under conservation
 laws. Each row is `{"id", "task", "draft"/"library", "expected"}`.
 
-Maintained by Suat (`suatb`), with Murinchack, at Pure Love.
+Built by **Suat** ([@Suat-B](https://github.com/Suat-B)) and **Murinchack**, at Pure Love AI.
 License: MIT. Code: https://github.com/Pure-Love-AI/chemlean
 
 ## Rows
@@ -40,6 +40,9 @@ License: MIT. Code: https://github.com/Pure-Love-AI/chemlean
 | B10 | two-step isomer chain | verified (2 steps, Lean) |
 | B11 | two-step atoms-distinct (MCP) | verified_path + rendered lines |
 | B12 | context step, busy state | promoted, spectators preserved |
+| B13 | context search, active-only 2-step (MCP) | verified_path, steps 2 |
+| B14 | context adversarial active step | rejected_by_verifier, elementMismatch O 0→1 |
+| B15 | context step missing reactant | reactantMissing |
 
 Atom encoding: element symbols, optional `[symbol, charge]` pairs.
 `not_found` ≠ impossible — impossibility is B8's counts proof.

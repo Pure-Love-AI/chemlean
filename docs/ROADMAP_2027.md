@@ -52,8 +52,10 @@ regardless, so a violating library is caught per-path
 - **Q3 — Agent environment + benchmark tasks:** wrap `proposeVerified`
   as an environment step (draft in, verdict + witnesses out);
   tasks = find a balanced path or prove none exists; start with a
-  glycolysis-shaped toy network. Context-carrying (sub-multiset)
-  rewrites land here — v1 semantics are whole-side by design.
+  glycolysis-shaped toy network. Context-carrying rewrites are in
+  (`ChemLean/Context.lean` + `ContextPropose.lean`, MCP
+  `propose_context`): active-only steps applied by erasure, with
+  proved spectator cancellation and reachability soundness.
 - **Q4 — Dataset + release:** formalized textbook networks with
   premise ledgers as reasoning traces; expand toward real metabolic
   subnetworks. The dataset's value is that every trace is

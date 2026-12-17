@@ -3,8 +3,10 @@
 
 Exposes the kernel-checked chemistry gate as agent tools:
 
-  check_draft       {reactants, products}            -> verdict + witnesses
-  propose_verified  {library, start, target, fuel}   -> verified_path | not_found | rejected
+  check_draft         {reactants, products}            -> verdict + witnesses
+  propose_verified    {library, start, target, fuel}   -> verified_path | not_found | rejected
+  propose_context     {library, start, target, fuel}   -> active-only steps by erasure (spectators untouched)
+  check_context_step  {draft, state}                   -> applicability + active balance for one context step
 
 Molecules are element-symbol lists, e.g. ["H","H"] (H2), ["O","H","H"] (H2O).
 Optional per-atom charges: use [symbol, charge] pairs, e.g. ["H", 1].
@@ -168,9 +170,10 @@ def tool_propose_verified(args):
                    f"{side_lean(start)} {side_lean(target)} with "
                    f"| .verified path => renderPath path "
                    f"| _ => \"\"")
-    verdict_line = run_lean([expr])[0]
+    verdict_lines = run_lean([expr])
+    verdict = " ".join(verdict_lines)
     import re
-    if "ProposeResult.verified" in verdict_line:
+    if "ProposeResult.verified" in verdict:
         # separate call: the verified Repr is multiline and would
         # otherwise swallow the rendered string's line
         rendered = run_lean([render_expr])[0]
@@ -178,14 +181,95 @@ def tool_propose_verified(args):
         steps = [s for s in rendered.split("\\n") if s.strip()]
         return {"tool": "propose_verified", "result": "verified_path",
                 "steps": len(steps), "path": steps, "rendered": rendered}
-    if "ProposeResult.notFound" in verdict_line:
+    if "ProposeResult.notFound" in verdict:
         return {"tool": "propose_verified", "result": "not_found",
                 "note": f"no path within fuel={fuel} (impossibility needs a counts proof, see B8)"}
-    m = re.search(r"rejectedByVerifier\s*\((.*)\)\s*$", verdict_line)
+    m = re.search(r"rejectedByVerifier\s*\((.*)\)\s*$", verdict)
     if m:
         inner = parse_reason("some (" + m.group(1) + ")")
         return {"tool": "propose_verified", "result": "rejected_by_verifier", **inner}
-    return {"tool": "propose_verified", "result": "unparsed", "raw": verdict_line[:500]}
+    return {"tool": "propose_verified", "result": "unparsed", "raw": verdict[:500]}
+
+
+def parse_context_reason(line):
+    """Lean Repr of ContextRejectReason paths -> compact verdict dict.
+
+    Context rejections nest: stepRejected i (activeRejected r) or
+    stepRejected i (reactantMissing m). Witnesses reuse parse_reason
+    for the active-part element/charge mismatch fields."""
+    import re
+    line = line.strip()
+    out = {"accepted": False}
+    m = re.search(r"stepRejected\s+(\d+)", line)
+    if m:
+        out["stepIndex"] = int(m.group(1))
+    out["scope"] = "context"
+    if "reactantMissing" in line:
+        out["reason"] = "reactantMissing"
+        return out
+    base = parse_reason(line)
+    if base.get("reason") in ("elementMismatch", "chargeMismatch"):
+        out.update(base)
+        out["accepted"] = False
+        if "activeRejected" in line:
+            out["active"] = True
+        return out
+    out.update({"reason": "unparsed", "raw": line[:500]})
+    return out
+
+
+def tool_check_context_step(args):
+    """Check one active-only draft against a state: erasure
+    applicability + active balance, with a typed rejection reason."""
+    draft = args.get("draft", {}) or {}
+    state = args.get("state", [])
+    prem = json.dumps(str(draft.get("premise", "mcp context draft")))
+    expr = (f"checkContextStepAt (\u27e8{side_lean(draft.get('reactants', []))}, "
+            f"{side_lean(draft.get('products', []))}, {prem}\u27e9 : "
+            f"ContextCandidate) {side_lean(state)}")
+    verdict = " ".join(run_lean([expr]))
+    if verdict.strip() == "none":
+        return {"tool": "check_context_step", "accepted": True}
+    return {"tool": "check_context_step", **parse_context_reason(verdict)}
+
+
+def tool_propose_context(args):
+    """Context-step search: active-only drafts applied by erasure.
+    Search and gate both run in Lean (proposeContextVerified);
+    render is display only, re-derived from the checked path."""
+    library = args.get("library", [])
+    start = args.get("start", [])
+    target = args.get("target", [])
+    fuel = int(args.get("fuel", 4))
+    lib_parts = []
+    for step in library:
+        prem = json.dumps(str(step.get("premise", "mcp context candidate")))
+        lib_parts.append(
+            f"\u27e8{side_lean(step.get('reactants', []))}, "
+            f"{side_lean(step.get('products', []))}, {prem}\u27e9")
+    lib = "[" + ", ".join(lib_parts) + "]"
+    expr = (f"proposeContextVerified ({lib} : List ContextCandidate) {fuel} "
+            f"{side_lean(start)} {side_lean(target)}")
+    render_expr = (f"match proposeContextVerified ({lib} : List ContextCandidate) "
+                   f"{fuel} {side_lean(start)} {side_lean(target)} with "
+                   f"| .verified path => renderContextPath path "
+                   f"| _ => \"\"")
+    verdict = " ".join(run_lean([expr]))
+    import re
+    if "ContextProposeResult.verified" in verdict:
+        rendered = run_lean([render_expr])[0]
+        rendered = rendered.strip().strip('"')
+        steps = [s for s in rendered.split("\\n") if s.strip()]
+        return {"tool": "propose_context", "result": "verified_path",
+                "steps": len(steps), "path": steps, "rendered": rendered}
+    if "ContextProposeResult.notFound" in verdict:
+        return {"tool": "propose_context", "result": "not_found",
+                "note": f"no path within fuel={fuel} (context search; impossibility needs a counts proof)"}
+    m = re.search(r"rejectedByVerifier\s*\((.*)\)\s*$", verdict)
+    if m:
+        inner = parse_context_reason(m.group(1))
+        return {"tool": "propose_context", "result": "rejected_by_verifier", **inner}
+    return {"tool": "propose_context", "result": "unparsed", "raw": verdict[:500]}
 
 
 TOOLS = {
@@ -217,6 +301,39 @@ TOOLS = {
             "required": ["library", "start", "target"],
         },
         "handler": tool_propose_verified,
+    },
+    "propose_context": {
+        "description": "Context-step search: active-only reactions are applied by erasing "
+                       "their reactants from the state (spectators untouched). The gate "
+                       "replays every step (applicability + active balance). Returns "
+                       "verified_path with rendered lines, not_found, or rejected_by_verifier "
+                       "with witnesses (reactantMissing / elementMismatch / chargeMismatch).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "library": {"type": "array", "items": {"type": "object"}},
+                "start": {"type": "array", "items": {"type": "array", "items": {}}},
+                "target": {"type": "array", "items": {"type": "array", "items": {}}},
+                "fuel": {"type": "integer", "default": 4},
+            },
+            "required": ["library", "start", "target"],
+        },
+        "handler": tool_propose_context,
+    },
+    "check_context_step": {
+        "description": "Kernel-check one active-only context draft against a state: "
+                       "are the active reactants present to erase, and does the active "
+                       "part balance? Returns accepted or a typed reason "
+                       "(reactantMissing / elementMismatch / chargeMismatch).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "draft": {"type": "object"},
+                "state": {"type": "array", "items": {"type": "array", "items": {}}},
+            },
+            "required": ["draft", "state"],
+        },
+        "handler": tool_check_context_step,
     },
 }
 

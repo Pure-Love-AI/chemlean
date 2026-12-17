@@ -67,6 +67,48 @@ jobs:
           assert "verified_path" in txt, txt
           assert "CH2O + H2 -> CH4O" in txt, txt
           assert '"steps": 2' in txt, txt
+          # context search: active-only steps through a busy state (B13)
+          ctx_lib = [
+              {"reactants": [["C", "O"], ["H", "H"]],
+               "products": [["C", "H", "H", "O"]],
+               "premise": "CO + H2 -> CH2O (context)"},
+              {"reactants": [["C", "H", "H", "O"], ["H", "H"]],
+               "products": [["C", "H", "H", "H", "H", "O"]],
+               "premise": "CH2O + H2 -> CH4O (context)"},
+          ]
+          b13 = call({"jsonrpc": "2.0", "id": 6, "method": "tools/call",
+                      "params": {"name": "propose_context",
+                                 "arguments": {
+                                     "library": ctx_lib,
+                                     "start": [["C", "O"], ["H", "H"], ["H", "H"]],
+                                     "target": [["C", "H", "H", "H", "H", "O"]],
+                                     "fuel": 4}}})
+          txt = b13["result"]["content"][0]["text"]
+          assert "verified_path" in txt, txt
+          assert '"steps": 2' in txt, txt
+          assert "CH2O + H2 -> CH4O (context)" in txt, txt
+          # context rejection: hallucinated active step, witness element O 0->1
+          b14 = call({"jsonrpc": "2.0", "id": 7, "method": "tools/call",
+                      "params": {"name": "propose_context",
+                                 "arguments": {
+                                     "library": [{"reactants": [["H", "H"]],
+                                                  "products": [["O", "H", "H"]],
+                                                  "premise": "hallucinated active step"}],
+                                     "start": [["H", "H"], ["C", "O"]],
+                                     "target": [["O", "H", "H"], ["C", "O"]],
+                                     "fuel": 2}}})
+          txt = b14["result"]["content"][0]["text"]
+          assert "rejected_by_verifier" in txt and "elementMismatch" in txt and '"element": "O"' in txt, txt
+          # applicability failure: active H2 absent from state
+          miss = call({"jsonrpc": "2.0", "id": 8, "method": "tools/call",
+                       "params": {"name": "check_context_step",
+                                  "arguments": {
+                                      "draft": {"reactants": [["H", "H"]],
+                                                "products": [["H", "H"]],
+                                                "premise": "no-op needing hydrogen"},
+                                      "state": [["O", "H", "H"], ["C", "O"]]}}})
+          txt = miss["result"]["content"][0]["text"]
+          assert "reactantMissing" in txt, txt
           p.stdin.close()
           print("MCP SMOKE OK")
           PY
