@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use ChemLean, please cite it as below."
+title: "ChemLean: proof-checked premises for AI science claims"
+abstract: >-
+  A dependency-free Lean 4 core for formal chemistry plus a
+  draft-and-check loop: AI-drafted candidate reactions are audited
+  by a kernel-checked verifier that accepts or rejects them with
+  named, proved witnesses under conservation laws.
+authors:
+  - family-names: Suat
+    given-names: Suat
+    alias: suatb
+  - family-names: Murinchack
+    given-names: Murinchack
+    notes: "Pure Love lab collaborator"
+    alias: murinchack
+repository-code: "https://github.com/pure-love/chemlean"
+license: MIT
+date-released: 2026-12-16
+version: 0.1.0

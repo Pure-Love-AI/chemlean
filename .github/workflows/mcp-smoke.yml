@@ -1,0 +1,52 @@
+name: mcp-smoke
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  mcp-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh -s -- -y --default-toolchain leanprover/lean4:v4.36.0
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Build (needed before MCP calls Lean)
+        run: lake build
+      - name: MCP smoke (initialize + tools/list + check_draft B4 + propose_verified B1)
+        run: |
+          python3 - <<'PY'
+          import json, subprocess, sys
+          p = subprocess.Popen(
+              [sys.executable, "mcp/purelove_chemlean_mcp.py"],
+              stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+          def call(obj):
+              p.stdin.write(json.dumps(obj) + "\n"); p.stdin.flush()
+              return json.loads(p.stdout.readline())
+          init = call({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+          assert init["result"]["serverInfo"]["name"] == "purelove-chemlean", init
+          tools = call({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}})
+          names = [t["name"] for t in tools["result"]["tools"]]
+          assert "check_draft" in names and "propose_verified" in names, names
+          b4 = call({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+                     "params": {"name": "check_draft",
+                                "arguments": {"reactants": [["H", "H"]],
+                                              "products": [["O", "H", "H"]]}}})
+          txt = b4["result"]["content"][0]["text"]
+          assert "elementMismatch" in txt and "O" in txt, txt
+          b1 = call({"jsonrpc": "2.0", "id": 4, "method": "tools/call",
+                     "params": {"name": "propose_verified",
+                                "arguments": {
+                                    "library": [{"reactants": [["H", "H"], ["H", "H"], ["O", "O"]],
+                                                 "products": [["O", "H", "H"], ["O", "H", "H"]],
+                                                 "premise": "2H2 + O2 -> 2H2O"}],
+                                    "start": [["H", "H"], ["H", "H"], ["O", "O"]],
+                                    "target": [["O", "H", "H"], ["O", "H", "H"]],
+                                    "fuel": 3}}})
+          txt = b1["result"]["content"][0]["text"]
+          assert "verified_path" in txt, txt
+          p.stdin.close()
+          print("MCP SMOKE OK")
+          PY

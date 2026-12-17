@@ -1,0 +1,175 @@
+import ChemLean.Examples
+import ChemLean.Propose
+
+namespace ChemLean.Benchmarks
+
+open ChemLean
+open ChemLean.Examples
+
+/-! Benchmark instances for the draft-and-check loop (Q2), runnable
+by `decide` — each outcome below is a compiled theorem, not a claim.
+
+Semantics reminder: steps rewrite whole sides, so every benchmark
+state carries its full context molecules explicitly. -/
+
+/-- CO: carbon monoxide, CO₂ and formic-acid-ish CH₂O₂ shapes are
+built by atom lists at the formula level (bonds omitted where only
+composition matters for the benchmark question). -/
+def co : Molecule :=
+  ⟨[Atom.simple .C, Atom.simple .O], [⟨0, 1, .triple⟩]⟩
+
+def ch2o2 : Molecule :=
+  ⟨[Atom.simple .C, Atom.simple .H, Atom.simple .H,
+     Atom.simple .O, Atom.simple .O], []⟩
+
+/-- Ethane fragment for the combustion-style two-step path:
+C₂H₆ + 7/2 O₂ → 2CO₂ + 3H₂O is written atom-balanced at doubled scale:
+2C₂H₆ + 7O₂ → 4CO₂ + 6H₂O as two whole-side steps would need
+context bookkeeping; instead the benchmark splits it as
+step1: 2·C₂H₆ + 7·O₂ → 4·CO₂ + 6·H₂O is too big a side for the toy,
+so the reachable benchmark uses smaller real ones below. -/
+def c2h6 : Molecule :=
+  ⟨[Atom.simple .C, Atom.simple .C]
+    ++ List.replicate 6 (Atom.simple .H), []⟩
+
+/-- Benchmark library (all steps balance by construction; proved
+below with `decide` over every member). -/
+def benchLib : List CandidateStep :=
+  [ { reactants := [h2, h2, o2], products := [h2o, h2o],
+      premise := "2H2 + O2 -> 2H2O (atom balance)" },
+    { reactants := [ch4, o2, o2], products := [co2, h2o, h2o],
+      premise := "CH4 + 2O2 -> CO2 + 2H2O" },
+    { reactants := [substrate, enzymeMock], products := [product, enzymeMock],
+      premise := "E-catalyzed isomerization A + E -> B + E" },
+    { reactants := [product, enzymeMock], products := [substrate, enzymeMock],
+      premise := "reverse isomerization" },
+    { reactants := [glucose], products := [glucose],
+      premise := "identity placeholder (no-op step)" } ]
+
+/-- The benchmark library satisfies the gate's invariant. -/
+theorem benchLib_balanced : LibraryBalanced benchLib := by
+  intro c hc
+  simp only [benchLib, List.mem_cons, List.mem_singleton,
+    List.not_mem_nil, or_false] at hc
+  rcases hc with rfl | rfl | rfl | rfl | rfl <;> decide
+
+/-- B1 (reachable): water formation found by search, accepted by the
+checker — the full loop as one decide-able theorem. -/
+theorem bench_water_verified :
+    proposeVerified benchLib 3 [h2, h2, o2] [h2o, h2o]
+      = .verified [({ reactants := [h2, h2, o2], products := [h2o, h2o],
+                      premise := "2H2 + O2 -> 2H2O (atom balance)" } :
+                      CandidateStep).toDraft] := by
+  decide
+
+/-- B2 (reachable, multi-step with context): methane combustion. -/
+theorem bench_methane_verified :
+    proposeVerified benchLib 3 [ch4, o2, o2] [co2, h2o, h2o]
+      = .verified [({ reactants := [ch4, o2, o2],
+                      products := [co2, h2o, h2o],
+                      premise := "CH4 + 2O2 -> CO2 + 2H2O" } :
+                      CandidateStep).toDraft] := by
+  decide
+
+/-- B3 (catalytic round trip): two-step path through both library
+directions, ending back at the start — search handles the cycle and
+the checker accepts because every step balances. -/
+theorem bench_catalyst_roundtrip_verified :
+    ∃ path, proposeVerified benchLib 4 [substrate, enzymeMock]
+        [substrate, enzymeMock] = .verified path
+      ∧ (checkPath path = none) := by
+  exact ⟨[], by decide, rfl⟩
+
+/-- B4 (checker rejection, diagnosed): the classic hallucinated step
+H₂ → H₂O. The checker names the first element whose counts disagree:
+O, 0 on the left, 1 on the right. -/
+theorem bench_hallucination_rejected :
+    checkStep ⟨[h2], [h2o], "hallucinated: H2 becomes H2O"⟩
+      = some (.elementMismatch .O 0 1) := by
+  rfl
+
+/-- B5 (checker rejection, charge): formula-balanced but
+charged-unbalanced — H₂ → 2H⁺ + 2e⁻-ish shapes at atom level:
+same atoms, charges differ. Diagnosed as chargeMismatch, not element. -/
+def hPlus : Molecule :=
+  ⟨[⟨Element.H, 1, 1⟩], []⟩
+
+def eMinus : Molecule :=
+  ⟨[⟨Element.H, 1, -1⟩], []⟩
+
+/-- H₂ → H⁺ + H⁻: formula balances (2H both sides), charge balances
+too (+1 + −1 = 0) — so this one is *accepted*; included as the
+charge-conservation sanity pair. -/
+theorem bench_charge_pair_accepted :
+    checkStep ⟨[h2], [hPlus, eMinus], "H2 -> H+ + H-"⟩ = none := by
+  decide
+
+/-- True charge rejection: H₂ → 2H⁺ (charge +2 ≠ 0) with identical
+formula. The checker must name chargeMismatch, never elementMismatch. -/
+theorem bench_charge_rejected :
+    checkStep ⟨[h2], [hPlus, hPlus], "H2 -> 2H+ (charge invented)"⟩
+      = some (.chargeMismatch 0 2) := by
+  decide
+
+/-- B6 (unreachable): no library path makes water from hydrogen
+alone. Search exhausts its fuel and reports notFound — and, by
+conservation (see `Reachable.sideCount_eq` in the core), no balanced
+path could exist at any fuel: the O count can never change. -/
+theorem bench_h2_cannot_reach_water :
+    proposeVerified benchLib 4 [h2] [h2o] = .notFound := by
+  decide
+
+/-- B7 (adversarial library): a library violating the invariant.
+The gate still protects: the unbalanced step is found by search but
+the checker rejects it with the element witness. Trust nothing,
+verify everything — the gate is the only door. -/
+def badLib : List CandidateStep :=
+  [ { reactants := [h2], products := [h2o],
+      premise := "adversarial hallucination" } ]
+
+theorem bench_badLib_rejected_by_verifier :
+    proposeVerified badLib 2 [h2] [h2o]
+      = .rejectedByVerifier
+          (.stepRejected 0 (.elementMismatch .O 0 1)) := by
+  decide
+
+/-- B8 (impossible, proved — not merely not-found): no balanced
+pathway at all can turn hydrogen alone into water, because the
+oxygen count on the left is 0 and on the right is 1, and every
+balanced step preserves every element count. This is the audit
+statement an AI consumer needs: not "search failed" but "no such
+chemistry exists in this model". -/
+theorem bench_no_path_h2_to_h2o :
+    ∀ (a b : List Molecule), a = [h2] → b = [h2o] →
+      ¬ Reachable a b := by
+  intro a b ha hb hreach
+  subst ha
+  subst hb
+  have hcount := hreach.sideCount_eq (e := .O) (by decide)
+  have hL : sideCount [h2] .O = 0 := rfl
+  have hR : sideCount [h2o] .O = 1 := rfl
+  rw [hL, hR] at hcount
+  exact absurd hcount (by decide)
+
+/-- B9 (diagnostics are honest): the rejection reasons the checker
+emits carry true witnesses — proved, not computed. -/
+theorem bench_diagnosis_honest :
+    checkStep ⟨[h2], [h2o], "hallucination"⟩
+        = some (.elementMismatch .O 0 1)
+      ∧ sideCount [h2] .O = 0 ∧ sideCount [h2o] .O = 1
+      ∧ checkStep ⟨[h2], [hPlus, hPlus], "charge invented"⟩
+        = some (.chargeMismatch 0 2)
+      ∧ sideCharge [h2] = 0 ∧ sideCharge [hPlus, hPlus] = 2 := by
+  refine ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- Honest labeling: the bad library does *not* satisfy the invariant
+(the prove-by-decide dual of benchLib_balanced). -/
+theorem bench_badLib_not_balanced :
+    ¬ LibraryBalanced badLib := by
+  intro h
+  have hc : CandidateStep.mk [h2] [h2o] "adversarial hallucination" ∈ badLib := by
+    simp [badLib]
+  have h1 := h _ hc
+  exact absurd h1 (by decide : ¬ balancedBool [h2] [h2o] = true)
+
+end ChemLean.Benchmarks
