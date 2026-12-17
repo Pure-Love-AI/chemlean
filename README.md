@@ -2,7 +2,7 @@
 
 > Proof-checked premises for AI science claims.
 
-Built by **Suat** ([@Suat-B](https://github.com/Suat-B)) and **Murinchack** at Pure Love AI.
+Built by **Suat** ([@Suat-B](https://github.com/Suat-B)), **Murinchack**, and **DeepSeek V4.1 Flash** at Pure Love AI.
 See [`AUTHORS.md`](AUTHORS.md).
 
 ChemLean core (v1 infrastructure) + draft-and-check loop (Q2).
@@ -127,7 +127,7 @@ Live dataset: https://huggingface.co/datasets/suatb/chemlean-benchmarks
 
 ## License
 
-MIT — see `LICENSE`. Cite as: Pure Love (Suat, with Murinchack),
+MIT — see `LICENSE`. Cite as: Pure Love AI (Suat, Murinchack, DeepSeek V4.1 Flash),
 *ChemLean: proof-checked premises for AI science claims*, 2026.
 See `CITATION.cff`.
 

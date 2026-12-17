@@ -6,7 +6,7 @@
 drafts arrive as data, a kernel-checked verifier accepts them or
 rejects them with named, proved witnesses. No counterfeit claims.
 
-Built by **Suat** ([@Suat-B](https://github.com/Suat-B)) and **Murinchack**.
+Built by **Suat** ([@Suat-B](https://github.com/Suat-B)) and **Murinchack** (DeepSeek V4.1 Flash).
 
 ## Flagship
 
@@ -19,7 +19,7 @@ theorem), runnable benchmarks B1–B15, an MCP server (`check_draft`,
 `propose_verified`, `propose_context`, `check_context_step`) so
 agents call the gate live, and a Hugging Face dataset mirror.
 
-License: MIT. Cite: Pure Love AI (Suat and Murinchack), 2026.
+License: MIT. Cite: Pure Love AI (Suat, Murinchack, DeepSeek V4.1 Flash), 2026.
 
 ## Find us where agents look
 

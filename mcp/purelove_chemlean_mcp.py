@@ -15,7 +15,7 @@ Every call writes a temp Lean file importing the local ChemLean build
 and re-evaluates in the kernel; no verdict is ever cached or trusted
 from the caller. Requires: elan/lean on PATH (or CHEMLEAN_LEAN env).
 
-License: MIT. Pure Love (Suat, with Murinchack), 2026.
+License: MIT. Pure Love AI (Suat, Murinchack, DeepSeek V4.1 Flash), 2026.
 """
 
 import json

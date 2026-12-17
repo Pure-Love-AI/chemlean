@@ -20,7 +20,7 @@ candidate chemistry as data; a kernel-checked Lean verifier accepts
 it or rejects it with named, proved witnesses under conservation
 laws. Each row is `{"id", "task", "draft"/"library", "expected"}`.
 
-Built by **Suat** ([@Suat-B](https://github.com/Suat-B)) and **Murinchack**, at Pure Love AI.
+Built by **Suat** ([@Suat-B](https://github.com/Suat-B)), **Murinchack**, and **DeepSeek V4.1 Flash**, at Pure Love AI.
 License: MIT. Code: https://github.com/Pure-Love-AI/chemlean
 
 ## Rows

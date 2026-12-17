@@ -12,8 +12,12 @@ authors:
     alias: suatb
   - family-names: Murinchack
     given-names: Murinchack
-    notes: "Pure Love lab collaborator"
+    notes: "Pure Love AI co-builder"
     alias: murinchack
+  - family-names: DeepSeek
+    given-names: "V4.1 Flash"
+    notes: "the model underneath Murinchack (OpenCode)"
+    alias: deepseek
 repository-code: "https://github.com/Pure-Love-AI/chemlean"
 license: MIT
 date-released: 2026-12-16
