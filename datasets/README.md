@@ -39,6 +39,7 @@ License: MIT. Code: https://github.com/Pure-Love-AI/chemlean
 | B9 | diagnostics | witnesses proved honest |
 | B10 | two-step isomer chain | verified (2 steps, Lean) |
 | B11 | two-step atoms-distinct (MCP) | verified_path + rendered lines |
+| B12 | context step, busy state | promoted, spectators preserved |
 
 Atom encoding: element symbols, optional `[symbol, charge]` pairs.
 `not_found` ≠ impossible — impossibility is B8's counts proof.

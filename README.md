@@ -70,7 +70,8 @@ No external dependencies for v1.
 | `ChemLean/Examples.lean` | Validation equations + biology bridge (catalyst pathway) as theorems |
 | `ChemLean/Draft.lean` | Draft-and-check: `DraftStep` data, `checkStep`/`checkPath` with proved soundness+completeness, honest witnesses, promotion |
 | `ChemLean/Propose.lean` | Untrusted fuel-bounded DFS proposer over candidate libraries + verifier gate (`proposeVerified`) with proved soundness |
-| `ChemLean/Benchmarks.lean` | Runnable benchmark instances B1–B10: verified paths (incl. two-step chain), diagnosed rejections, proved impossibility, adversarial library |
+| `ChemLean/Context.lean` | Context steps (v2): active-only drafts, `eraseAll` decomposition, apply bridge proving spectators cancel, promotion to `BalancedReaction` |
+| `ChemLean/Benchmarks.lean` | Runnable benchmark instances B1–B12: verified paths (incl. two-step chain), context promotion, diagnosed rejections, proved impossibility, adversarial library |
 | `docs/FIRST_PRINCIPLES.md` | Design principles and trade-offs |
 | `docs/BLUEPRINT_AZ.md` | A–Z roadmap: concept, home module, status, acceptance evidence |
 | `docs/ROADMAP_2027.md` | 2027 plan: audit layer for AI science claims (Q1 Mathlib migration, Q2 this loop, Q3 agent env, Q4 release) |
@@ -112,9 +113,10 @@ and a runnable smoke test.
 | B9 | diagnostic witnesses | proved honest |
 | B10 | two-step isomer chain (3 distinct states) | verified (2 steps) |
 | B11 | two-step atoms-distinct chain via MCP | verified_path + rendered path |
+| B12 | context step in busy state | promoted, spectators preserved |
 
 Dataset mirror for agent discovery: `datasets/chemlean_benchmarks.jsonl`
-(B1–B11) + Hugging Face card in `datasets/README.md`.
+(B1–B12) + Hugging Face card in `datasets/README.md`.
 Live dataset: https://huggingface.co/datasets/suatb/chemlean-benchmarks
 
 ## License

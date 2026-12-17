@@ -1,5 +1,6 @@
 import ChemLean.Examples
 import ChemLean.Propose
+import ChemLean.Context
 
 namespace ChemLean.Benchmarks
 
@@ -208,6 +209,45 @@ theorem bench_two_step_reachable_conserves (e : Element)
     sideCount [substrate, enzymeMock] e
       = sideCount [product2, enzymeMock] e :=
   (proposeVerified_reachable twoStepLib_balanced bench_two_step_chain).sideCount_eq he
+
+/-- B12 (context step): the catalyst isomerization drafted as an
+*active-only* step (substrate → product, enzyme not mentioned)
+promotes in a busy state to a full balanced reaction whose products
+keep both spectators untouched. This is the v2 unlock: steps name
+only what changes. -/
+def catalystContextDraft : ContextDraft :=
+  ⟨[substrate], [product], "E-catalyzed isomerization (active only)"⟩
+
+theorem bench_catalyst_context_checks :
+    checkContextStep catalystContextDraft = none := by decide
+
+/-- Busy state: substrate + enzyme + water spectator + glucose spectator. -/
+def busyState : List Molecule := [substrate, enzymeMock, h2o, glucose]
+
+/-- B12 concrete: erasure in the busy state leaves enzyme + water +
+glucose as context (proved by computation), and promotion keeps
+them verbatim while swapping only the active molecule. -/
+theorem bench_catalyst_context_erase :
+    eraseAll catalystContextDraft.reactants busyState
+      = some [enzymeMock, h2o, glucose] := by
+  decide
+
+theorem bench_catalyst_context_concrete :
+    (catalystContextDraft.promote busyState [enzymeMock, h2o, glucose]
+        bench_catalyst_context_checks bench_catalyst_context_erase).products
+      = [product, enzymeMock, h2o, glucose] ∧
+    (catalystContextDraft.promote busyState [enzymeMock, h2o, glucose]
+        bench_catalyst_context_checks bench_catalyst_context_erase).reactants
+      = busyState := by
+  exact ⟨rfl, rfl⟩
+
+/-- B12 conservation: the promoted full reaction preserves counts —
+spectators neither help nor hinder (core `BalancedReaction.count_eq`). -/
+theorem bench_catalyst_context_conserves (e : Element)
+    (he : e ∈ allElements) :
+    sideCount busyState e = sideCount [product, enzymeMock, h2o, glucose] e :=
+  (catalystContextDraft.promote busyState [enzymeMock, h2o, glucose]
+    bench_catalyst_context_checks bench_catalyst_context_erase).count_eq he
 
 /-- Honest labeling: the bad library does *not* satisfy the invariant
 (the prove-by-decide dual of benchLib_balanced). -/
