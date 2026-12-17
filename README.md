@@ -130,9 +130,9 @@ gh repo create Pure-Love-AI/chemlean --public --source=. --remote=origin --push
 # 2. Lean Reservoir registration: submit the repo via
 #    https://reservoir.lean-lang.org (one-time form; zero deps = easy)
 # 3. Hugging Face dataset (huggingface-cli)
-hf repo create Pure-Love-AI/chemlean-benchmarks --type dataset
-hf upload Pure-Love-AI/chemlean-benchmarks chemlean_benchmarks.jsonl --repo-type dataset
-hf upload Pure-Love-AI/chemlean-benchmarks README.md --repo-type dataset
+hf repo create suatb/chemlean-benchmarks --type dataset
+hf upload suatb/chemlean-benchmarks chemlean_benchmarks.jsonl --repo-type dataset
+hf upload suatb/chemlean-benchmarks README.md --repo-type dataset
 ```
 
 MCP host config (Claude Desktop / Cursor / custom harness):
