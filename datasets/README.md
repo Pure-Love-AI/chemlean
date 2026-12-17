@@ -37,6 +37,8 @@ License: MIT. Code: https://github.com/Pure-Love-AI/chemlean
 | B7 | adversarial library | rejected_by_verifier (stepRejected 0 …) |
 | B8 | impossibility H₂ → H₂O | proved ¬Reachable (counts) |
 | B9 | diagnostics | witnesses proved honest |
+| B10 | two-step isomer chain | verified (2 steps, Lean) |
+| B11 | two-step atoms-distinct (MCP) | verified_path + rendered lines |
 
 Atom encoding: element symbols, optional `[symbol, charge]` pairs.
 `not_found` ≠ impossible — impossibility is B8's counts proof.

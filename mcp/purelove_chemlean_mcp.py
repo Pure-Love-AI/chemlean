@@ -161,19 +161,31 @@ def tool_propose_verified(args):
     lib = "[" + ", ".join(lib_parts) + "]"
     expr = (f"proposeVerified ({lib} : List CandidateStep) {fuel} "
             f"{side_lean(start)} {side_lean(target)}")
-    out = run_lean([expr])
-    line = " ".join(out)
+    # second eval renders the verified path compactly for the agent;
+    # soundness is the kernel's (proposeVerified_reachable), rendering
+    # is display only and re-derived from the checked path
+    render_expr = (f"match proposeVerified ({lib} : List CandidateStep) {fuel} "
+                   f"{side_lean(start)} {side_lean(target)} with "
+                   f"| .verified path => renderPath path "
+                   f"| _ => \"\"")
+    verdict_line = run_lean([expr])[0]
     import re
-    if "ProposeResult.verified" in line:
-        return {"tool": "propose_verified", "result": "verified_path"}
-    if "ProposeResult.notFound" in line:
+    if "ProposeResult.verified" in verdict_line:
+        # separate call: the verified Repr is multiline and would
+        # otherwise swallow the rendered string's line
+        rendered = run_lean([render_expr])[0]
+        rendered = rendered.strip().strip('"')
+        steps = [s for s in rendered.split("\\n") if s.strip()]
+        return {"tool": "propose_verified", "result": "verified_path",
+                "steps": len(steps), "path": steps, "rendered": rendered}
+    if "ProposeResult.notFound" in verdict_line:
         return {"tool": "propose_verified", "result": "not_found",
                 "note": f"no path within fuel={fuel} (impossibility needs a counts proof, see B8)"}
-    m = re.search(r"rejectedByVerifier\s*\((.*)\)\s*$", line)
+    m = re.search(r"rejectedByVerifier\s*\((.*)\)\s*$", verdict_line)
     if m:
         inner = parse_reason("some (" + m.group(1) + ")")
         return {"tool": "propose_verified", "result": "rejected_by_verifier", **inner}
-    return {"tool": "propose_verified", "result": "unparsed", "raw": line[:500]}
+    return {"tool": "propose_verified", "result": "unparsed", "raw": verdict_line[:500]}
 
 
 TOOLS = {
@@ -192,8 +204,8 @@ TOOLS = {
     },
     "propose_verified": {
         "description": "Search a candidate-step library (fuel-bounded DFS), then gate the found path "
-                       "through the kernel checker. Returns verified_path, not_found, or "
-                       "rejected_by_verifier with the reason.",
+                       "through the kernel checker. On success returns the verified path itself "
+                       "(steps + rendered premise lines); also not_found or rejected_by_verifier.",
         "inputSchema": {
             "type": "object",
             "properties": {

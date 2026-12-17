@@ -162,6 +162,53 @@ theorem bench_diagnosis_honest :
       ∧ sideCharge [h2] = 0 ∧ sideCharge [hPlus, hPlus] = 2 := by
   refine ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
 
+/-- Third isomer: same atoms (C O H H), a third bond arrangement.
+Gives the two-step chain three distinct states so search cannot
+shortcut via start == target. -/
+def product2 : Molecule :=
+  ⟨[Atom.simple .C, Atom.simple .O, Atom.simple .H, Atom.simple .H],
+   [⟨0, 2, .single⟩, ⟨0, 3, .single⟩, ⟨1, 2, .single⟩]⟩
+
+/-- B10 (two-step chain): substrate + enzyme → product + enzyme →
+product2 + enzyme, a genuine two-step search through three distinct
+states (the start≠target shortcut cannot apply). The proposer must
+take step 1, then step 2, and the gate accepts the composed path.
+Proved by `decide` on the exact path. -/
+def twoStepLib : List CandidateStep :=
+  [ { reactants := [substrate, enzymeMock], products := [product, enzymeMock],
+      premise := "step1: E-catalyzed isomerization" },
+    { reactants := [product, enzymeMock], products := [product2, enzymeMock],
+      premise := "step2: second isomerization" },
+    { reactants := [h2, h2, o2], products := [h2o, h2o],
+      premise := "distractor: water formation" } ]
+
+theorem twoStepLib_balanced : LibraryBalanced twoStepLib := by
+  intro c hc
+  simp only [twoStepLib, List.mem_cons, List.not_mem_nil, or_false] at hc
+  rcases hc with rfl | rfl | rfl <;> decide
+
+theorem bench_two_step_chain :
+    proposeVerified twoStepLib 3 [substrate, enzymeMock] [product2, enzymeMock]
+      = .verified
+          [({ reactants := [substrate, enzymeMock],
+              products := [product, enzymeMock],
+              premise := "step1: E-catalyzed isomerization" } :
+              CandidateStep).toDraft,
+           ({ reactants := [product, enzymeMock],
+              products := [product2, enzymeMock],
+              premise := "step2: second isomerization" } :
+              CandidateStep).toDraft] := by
+  decide
+
+/-- B10 soundness bridge: the verified two-step path is a core
+`Reachable` chain with full conservation (the MCP-returned path
+inherits `Reachable.sideCount_eq` wholesale). -/
+theorem bench_two_step_reachable_conserves (e : Element)
+    (he : e ∈ allElements) :
+    sideCount [substrate, enzymeMock] e
+      = sideCount [product2, enzymeMock] e :=
+  (proposeVerified_reachable twoStepLib_balanced bench_two_step_chain).sideCount_eq he
+
 /-- Honest labeling: the bad library does *not* satisfy the invariant
 (the prove-by-decide dual of benchLib_balanced). -/
 theorem bench_badLib_not_balanced :

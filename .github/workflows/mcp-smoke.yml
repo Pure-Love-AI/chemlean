@@ -47,6 +47,26 @@ jobs:
                                     "fuel": 3}}})
           txt = b1["result"]["content"][0]["text"]
           assert "verified_path" in txt, txt
+          assert "2H2 + O2 -> 2H2O" in txt, txt  # path itself returned, not just verdict
+          # B11: genuine two-step through distinct states, path rendered
+          lib2 = [
+              {"reactants": [["C", "O"], ["H", "H"], ["H", "H"]],
+               "products": [["C", "H", "H", "O"], ["H", "H"]],
+               "premise": "CO + H2 -> CH2O (spectator H2 carried)"},
+              {"reactants": [["C", "H", "H", "O"], ["H", "H"]],
+               "products": [["C", "H", "H", "H", "H", "O"]],
+               "premise": "CH2O + H2 -> CH4O"},
+          ]
+          b11 = call({"jsonrpc": "2.0", "id": 5, "method": "tools/call",
+                      "params": {"name": "propose_verified",
+                                 "arguments": {"library": lib2,
+                                               "start": [["C", "O"], ["H", "H"], ["H", "H"]],
+                                               "target": [["C", "H", "H", "H", "H", "O"]],
+                                               "fuel": 3}}})
+          txt = b11["result"]["content"][0]["text"]
+          assert "verified_path" in txt, txt
+          assert "CH2O + H2 -> CH4O" in txt, txt
+          assert '"steps": 2' in txt, txt
           p.stdin.close()
           print("MCP SMOKE OK")
           PY

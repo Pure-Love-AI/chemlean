@@ -61,6 +61,35 @@ structure CandidateStep where
   premise : String
 deriving Repr, DecidableEq
 
+/-- Join strings with a separator (core `String.join` has none). -/
+def joinWith (sep : String) : List String → String
+  | [] => ""
+  | [s] => s
+  | s :: ss => s ++ sep ++ joinWith sep ss
+
+/-- Compact molecule rendering for tool output: element symbols with
+bond kinds between indices, e.g. `H-H`, `O=O`. Atoms render as their
+symbol, or `Sym^charge` when charged. This is display only — the
+kernel verdicts never depend on it. -/
+def Molecule.toCompact (m : Molecule) : String :=
+  let syms := m.atoms.map fun a =>
+    if a.charge = 0 then a.element.symbol
+    else a.element.symbol ++ "^" ++ toString a.charge
+  let bondStr := fun bd : Bond =>
+    let k := match bd.kind with
+      | .single => "-"
+      | .double => "="
+      | .triple => "#"
+      | .aromatic => "~"
+      | .dative => "->"
+    toString bd.a ++ k ++ toString bd.b
+  joinWith "-" syms ++
+    (if m.bonds.isEmpty then "" else " [" ++ joinWith ", " (m.bonds.map bondStr) ++ "]")
+
+/-- A side rendered compactly: molecules joined by ` + `. -/
+def sideToCompact (ms : List Molecule) : String :=
+  joinWith " + " (ms.map Molecule.toCompact)
+
 /-- Candidate steps viewed as drafts: the proposer's output type is
 the checker's input type, by definition. -/
 def CandidateStep.toDraft (c : CandidateStep) : DraftStep :=
@@ -161,6 +190,67 @@ theorem searchPath_balanced {lib : List CandidateStep}
           ih (s := s') (t := t) htail
         exact (checkPath_cons_none_iff).mpr ⟨hstepOk, htailOk⟩
 
+/-- Search paths chain (under the library invariant): a path found
+from `s` to `t` is Reachable in the core sense, so callers inherit
+`Reachable.sideCount_eq`/`charge_eq` conservation for free. The
+invariant hypothesis is load-bearing — without it a library could
+contain unbalanced steps that cannot promote. -/
+theorem searchPath_reachable {lib : List CandidateStep}
+    (hbal : LibraryBalanced lib) :
+    ∀ {fuel : Nat} {s t : List Molecule} {path : List DraftStep},
+      searchPath lib fuel s t = some path → Reachable s t := by
+  intro fuel
+  induction fuel with
+  | zero =>
+      intro s t path h
+      simp only [searchPath] at h
+      by_cases ht : t = s
+      · rw [if_pos ht] at h
+        simp at h
+        subst h
+        subst ht
+        exact Reachable.refl _
+      · rw [if_neg ht] at h
+        simp at h
+  | succ f ih =>
+      intro s t path h
+      simp only [searchPath] at h
+      by_cases hts : t = s
+      · rw [if_pos hts] at h
+        simp at h
+        subst h
+        subst hts
+        exact Reachable.refl _
+      · rw [if_neg hts] at h
+        obtain ⟨⟨s', step⟩, hmem, hsome⟩ := findSome'_mem h
+        simp only [nextStates, List.mem_map, List.mem_filter] at hmem
+        obtain ⟨c, ⟨hcLib, hcrb⟩, hpair⟩ := hmem
+        have hcr : c.reactants = s := of_decide_eq_true hcrb
+        have hstep : step = c.toDraft := by
+          have h2 := congrArg Prod.snd hpair
+          simpa using h2.symm
+        have hcProd : s' = c.products := by
+          have h2 := congrArg Prod.fst hpair
+          simpa using h2.symm
+        have htail : ∃ tail, searchPath lib f s' t = some tail ∧
+            path = step :: tail := by
+          obtain ⟨tail, htail, hpa⟩ := Option.map_eq_some_iff.mp hsome
+          exact ⟨tail, htail, hpa.symm⟩
+        obtain ⟨tail, htail, rfl⟩ := htail
+        have hreachTail : Reachable s' t := ih htail
+        have hstepR : step.reactants = s := by
+          rw [hstep]
+          exact hcr
+        have hstepP : step.products = s' := by
+          rw [hstep]
+          exact hcProd.symm
+        have hbalStep : balancedBool step.reactants step.products = true := by
+          rw [hstep]
+          exact hbal c hcLib
+        exact Reachable.step
+          (⟨step.reactants, step.products, hbalStep⟩ : BalancedReaction)
+          hstepR hstepP hreachTail
+
 /-- The gate's soundness: under the library invariant, a verified
 result always carries a checker-accepted path. The verifier is the
 only door; the proposer holds no key. -/
@@ -184,5 +274,42 @@ theorem proposeVerified_sound {lib : List CandidateStep}
             simp only [hp] at h
             simp at h
   exact searchPath_balanced hbal hsearch
+
+/-- Strong gate soundness: a verified result's path is not only
+checker-accepted — it is a core `Reachable` chain from start to
+target, so the full conservation theory applies to whatever the
+proposer handed back. This is what the MCP layer relies on when it
+returns the path itself to the calling agent. -/
+theorem proposeVerified_reachable {lib : List CandidateStep}
+    (hbal : LibraryBalanced lib) {fuel : Nat} {s t : List Molecule}
+    {path : List DraftStep}
+    (h : proposeVerified lib fuel s t = .verified path) :
+    Reachable s t := by
+  have hsearch : searchPath lib fuel s t = some path := by
+    unfold proposeVerified at h
+    cases hs : searchPath lib fuel s t with
+    | none => simp [hs] at h
+    | some p =>
+        rw [hs] at h
+        cases hp : checkPath p with
+        | none =>
+            simp only [hp] at h
+            simp only [ProposeResult.verified.injEq] at h
+            rw [h]
+        | some r =>
+            simp only [hp] at h
+            simp at h
+  exact searchPath_reachable hbal hsearch
+
+/-- One verified step rendered for agents: premise + compact sides.
+Display only; soundness comes from `proposeVerified_reachable`. -/
+def renderStep (d : DraftStep) : String :=
+  d.premise ++ ": " ++ sideToCompact d.reactants ++ " -> " ++ sideToCompact d.products
+
+/-- The full verified path rendered one step per line. Agents consume
+this verbatim; nothing here is trusted — every line was kernel-checked
+before rendering (see `proposeVerified_reachable`). -/
+def renderPath (path : List DraftStep) : String :=
+  joinWith "\n" (path.map renderStep)
 
 end ChemLean
