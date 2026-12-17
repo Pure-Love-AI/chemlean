@@ -73,7 +73,9 @@ No external dependencies for v1.
 | `ChemLean/Context.lean` | Context steps (v2): active-only drafts, `eraseAll` decomposition, apply bridge proving spectators cancel, promotion to `BalancedReaction` |
 | `ChemLean/ContextPropose.lean` | Context proposer (v2 search): active-only DFS by erasure, replay gate (`proposeContextVerified`), proved soundness + reachability (spectators cancel at every step) |
 | `ChemLean/Impossible.lean` | Conservation refutation ("prove none exists"): `conservationVerdict` certifies impossibility by element counts or charge, proved sound against every balanced path |
-| `ChemLean/Benchmarks.lean` | Runnable benchmark instances B1–B19: verified paths (incl. two-step chains), context search + rejection, conservation refutations, diagnosed rejections, proved impossibility, adversarial libraries |
+| `ChemLean/Glycolysis.lean` | Glycolysis-shaped toy agent tasks: upper glycolysis as 5 active-only context steps (B20 verified), ATP-regeneration impossibility (B21/B22) |
+| `ChemLean/Benchmarks.lean` | Runnable benchmark instances B1–B19 (plus B20–B22 in Glycolysis): verified paths, context search + rejection, conservation refutations, adversarial libraries |
+| `llms.txt` | Agent quickstart: tools, encoding, key distinctions, proven guarantees, example flow |
 | `docs/FIRST_PRINCIPLES.md` | Design principles and trade-offs |
 | `docs/BLUEPRINT_AZ.md` | A–Z roadmap: concept, home module, status, acceptance evidence |
 | `docs/ROADMAP_2027.md` | 2027 plan: audit layer for AI science claims (Q1 Mathlib migration, Q2 this loop, Q3 agent env, Q4 release) |
@@ -126,9 +128,12 @@ and a runnable smoke test.
 | B17 | conservation refutation, charge: H₂ vs 2H⁺ | impossible_by_charge 0 2 |
 | B18 | conservation on a reachable pair | not_ruled_out |
 | B19 | gate vs refuted states | no library/fuel can verify them |
+| B20 | upper glycolysis (5 active-only context steps) | verified, spectators untouched |
+| B21 | "regenerate both ATP" cleavage claim | impossible: H count 44 vs 46 |
+| B22 | gate vs ATP-regen target | impossible for any library/fuel |
 
 Dataset mirror for agent discovery: `datasets/chemlean_benchmarks.jsonl`
-(B1–B19) + Hugging Face card in `datasets/README.md`.
+(B1–B21 rows; B22 is Lean-only) + Hugging Face card in `datasets/README.md`.
 Live dataset: https://huggingface.co/datasets/suatb/chemlean-benchmarks
 
 ## License

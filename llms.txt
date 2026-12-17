@@ -1,0 +1,69 @@
+# Pure Love AI — ChemLean
+
+> Proof-checked premises for AI science claims. Lean 4 formal chemistry core + draft-and-check gate + MCP server.
+
+Built by Suat (@Suat-B), Murinchack, and DeepSeek V4.1 Flash at Pure Love AI.
+Repo: https://github.com/Pure-Love-AI/chemlean
+Dataset: https://huggingface.co/datasets/suatb/chemlean-benchmarks
+License: MIT
+
+## What to use it for
+
+Never trust generated chemistry. Draft candidate reactions as data; the kernel gate accepts them
+or rejects them with named, proved witnesses (element counts, charges, missing reactant, failing
+step). Use `conservation_verdict` to prove a goal impossible when element counts or total charge
+differ — that is a certificate, not a search failure.
+
+## Call the verifier (MCP, stdio JSON-RPC 2.0)
+
+From a clone of the repo (needs `lake`/`lean` on PATH and `lake build` once):
+
+    python mcp/purelove_chemlean_mcp.py
+
+Tools:
+
+- `check_draft {reactants, products}` -> `accepted` | `elementMismatch` | `chargeMismatch`
+- `propose_verified {library, start, target, fuel}` -> `verified_path` (+ `steps`, rendered `path`) | `not_found` | `rejected_by_verifier`
+- `propose_context {library, start, target, fuel}` -> active-only steps applied by erasure (spectators untouched); returns `verified_path` | `not_found` (+ conservation certificate if refuted) | `rejected_by_verifier`
+- `check_context_step {draft, state}` -> `accepted` | `reactantMissing` | `elementMismatch` | `chargeMismatch`
+- `conservation_verdict {start, target}` -> `impossible_by_counts` | `impossible_by_charge` | `not_ruled_out`
+
+Molecule encoding: list of element symbols, e.g. `["O","H","H"]` is H₂O, `["H","H"]` is H₂.
+Charged atoms: `["H", 1]` (or flat `"H", 1` pairs). A *state* is a list of molecules:
+`[["H","H"],["H","H"],["O","O"]]` is 2H₂ + O₂.
+
+## Key distinction
+
+- `not_found` = no path within fuel (search limit, not a proof of impossibility).
+- `impossible_by_counts` / `impossible_by_charge` = proved certificate that no balanced path exists at any fuel.
+
+`propose_context` not_found responses include the `conservation` certificate when one exists.
+
+## Example flow
+
+1. `conservation_verdict {start: [["H","H"]], target: [["O","H","H"]]}`
+   -> `{"result":"impossible_by_counts","element":"O","startCount":0,"targetCount":1,...}`
+2. `propose_context {library: [{reactants:[["C","O"],["H","H"]], products:[["C","H","H","O"]], premise:"CO + H2 -> CH2O"}], start: [["C","O"],["H","H"],["H","H"]], target: [["C","H","H","H","H","O"]], fuel: 4}`
+   -> verified only if every replayed step is applicable and active-balanced.
+
+## Proven guarantees (Lean theorems, no sorryAx)
+
+- `checkStep_eq_none_iff` — checker accepts exactly balanced drafts.
+- `checkStep_elementMismatch_witness`, `checkStep_chargeMismatch_witness` — rejection witnesses are true.
+- `proposeVerified_reachable`, `proposeContextVerified_reachable_gate` — verified paths are core `Reachable` chains.
+- `conservationVerdict_sound` — any non-`notRuledOut` verdict rules out every balanced path.
+- `conservationVerdict_of_context_verified` — the gate can never verify states that conservation refutes.
+
+## Benchmarks (B1–B22)
+
+Runnable in `ChemLean/Benchmarks.lean` and `ChemLean/Glycolysis.lean`; dataset mirror in the
+Hugging Face link above. Highlights: B1/B2 verified reactions, B4/B5 diagnosed rejections,
+B8 proved impossibility, B13 context two-step search, B16/B17 conservation refutations,
+B20 glycolysis-shaped five-step verified path, B21 ATP-regeneration impossible claim.
+
+## More
+
+- README.md — layout, build, publishing.
+- mcp/README.md — tool protocol details.
+- docs/FIRST_PRINCIPLES.md — the design fence (syntax != law != dynamics).
+- docs/BLUEPRINT_AZ.md — concept-by-concept status map.

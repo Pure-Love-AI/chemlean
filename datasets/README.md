@@ -47,6 +47,9 @@ License: MIT. Code: https://github.com/Pure-Love-AI/chemlean
 | B17 | conservation refutation (charge) H₂ → 2H⁺ | impossible_by_charge 0→2 |
 | B18 | conservation on reachable pair | not_ruled_out |
 | B19 | gate blocks verified for refuted states | impossible for any library/fuel |
+| B20 | upper glycolysis (5 active-only context steps) | verified_path, steps 5 |
+| B21 | ATP-regeneration cleavage claim | impossible_by_counts H 44→46 |
+| B22 | gate vs ATP-regen target | impossible for any library/fuel |
 
 Atom encoding: element symbols, optional `[symbol, charge]` pairs.
 `not_found` ≠ impossible — impossibility is B8's counts proof.
