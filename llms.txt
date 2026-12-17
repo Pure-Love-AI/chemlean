@@ -61,6 +61,12 @@ Hugging Face link above. Highlights: B1/B2 verified reactions, B4/B5 diagnosed r
 B8 proved impossibility, B13 context two-step search, B16/B17 conservation refutations,
 B20 glycolysis-shaped five-step verified path, B21 ATP-regeneration impossible claim.
 
+## Lab index
+
+All Pure Love AI projects, tools, links and releases: https://github.com/Pure-Love-AI/lab
+(machine-readable `registry.json`, HF mirror https://huggingface.co/datasets/suatb/pure-love-lab,
+lab MCP server `mcp/lab_mcp.py` with lab_overview / list_projects / get_project / list_tools / search_lab).
+
 ## More
 
 - README.md — layout, build, publishing.

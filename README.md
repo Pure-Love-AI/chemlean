@@ -5,6 +5,8 @@
 Built by **Suat** ([@Suat-B](https://github.com/Suat-B)), **Murinchack**, and **DeepSeek V4.1 Flash** at Pure Love AI.
 See [`AUTHORS.md`](AUTHORS.md).
 
+Lab index: **[Pure-Love-AI/lab](https://github.com/Pure-Love-AI/lab)** — `registry.json` + tiny lab MCP server · HF mirror `suatb/pure-love-lab`.
+
 ChemLean core (v1 infrastructure) + draft-and-check loop (Q2).
 
 A dependency-free Lean 4 core for formal chemistry — deliberately thin.
