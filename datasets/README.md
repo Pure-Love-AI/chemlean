@@ -21,7 +21,7 @@ it or rejects it with named, proved witnesses under conservation
 laws. Each row is `{"id", "task", "draft"/"library", "expected"}`.
 
 Maintained by Suat (`suatb`), with Murinchack, at Pure Love.
-License: MIT. Code: https://github.com/pure-love/chemlean
+License: MIT. Code: https://github.com/Pure-Love-AI/chemlean
 
 ## Rows
 
