@@ -16,13 +16,18 @@ a door is open until its acceptance check passes.
 
 ## Hugging Face notes
 
-Uploaded 2026-12-17 under HF user `suatb` (the token's account;
-orgs on that account: only `xpersona-co`). Creating under
-`Pure-Love-AI` returned 403 — that HF org does not exist for this
-account, so the dataset lives at `suatb/chemlean-benchmarks`.
-To move it under a Pure Love AI HF org later: create the org at
-huggingface.co/organizations, then transfer the dataset
-(Settings → Transfer) and update the three links
+Uploaded 2026-12-17 under HF user `suatb` (the token's account).
+The `pure-love` HF org now exists (huggingface.co/pure-love,
+GitHub Pure-Love-AI linked), but the upload token gets 403
+creating under that namespace — the token lacks org write rights,
+so the dataset stays live at `suatb/chemlean-benchmarks` until
+transferred. Personal vs org matters only for branding/listing:
+function, downloads, and agent discoverability are identical;
+the org home is cleaner and future-proof.
+
+To move it (browser, ~1 minute): open
+huggingface.co/datasets/suatb/chemlean-benchmarks → Settings →
+Transfer → `pure-love`, then update the three links
 (README publish checklist, .github-profile-README.md, this file).
 
 Token hygiene: the upload token was passed via env var only,
@@ -33,4 +38,5 @@ never written to disk or committed. Rotate it after use if desired.
 - All done 2026-12-16/17: org profile repo + README, repo topics,
   v0.1.0 release, HF dataset. Next polish when desired: org
   avatar/logo, README badges (CI status), CITATION.cff
-  `date-released` bump on future releases, HF org transfer (above).
+  `date-released` bump on future releases, HF dataset transfer
+  to pure-love org (above; token lacks org-create rights).
