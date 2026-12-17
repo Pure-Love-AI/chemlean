@@ -72,7 +72,8 @@ No external dependencies for v1.
 | `ChemLean/Propose.lean` | Untrusted fuel-bounded DFS proposer over candidate libraries + verifier gate (`proposeVerified`) with proved soundness |
 | `ChemLean/Context.lean` | Context steps (v2): active-only drafts, `eraseAll` decomposition, apply bridge proving spectators cancel, promotion to `BalancedReaction` |
 | `ChemLean/ContextPropose.lean` | Context proposer (v2 search): active-only DFS by erasure, replay gate (`proposeContextVerified`), proved soundness + reachability (spectators cancel at every step) |
-| `ChemLean/Benchmarks.lean` | Runnable benchmark instances B1–B15: verified paths (incl. two-step chains), context search + rejection, diagnosed rejections, proved impossibility, adversarial libraries |
+| `ChemLean/Impossible.lean` | Conservation refutation ("prove none exists"): `conservationVerdict` certifies impossibility by element counts or charge, proved sound against every balanced path |
+| `ChemLean/Benchmarks.lean` | Runnable benchmark instances B1–B19: verified paths (incl. two-step chains), context search + rejection, conservation refutations, diagnosed rejections, proved impossibility, adversarial libraries |
 | `docs/FIRST_PRINCIPLES.md` | Design principles and trade-offs |
 | `docs/BLUEPRINT_AZ.md` | A–Z roadmap: concept, home module, status, acceptance evidence |
 | `docs/ROADMAP_2027.md` | 2027 plan: audit layer for AI science claims (Q1 Mathlib migration, Q2 this loop, Q3 agent env, Q4 release) |
@@ -94,6 +95,7 @@ python mcp/purelove_chemlean_mcp.py
 #   propose_verified   {library: [...], start, target, fuel} -> verified_path | not_found | rejected
 #   propose_context    {library: [...], start, target, fuel} -> active-only steps by erasure (spectators untouched)
 #   check_context_step {draft: {...}, state: [...]}         -> applicability + active balance for one context step
+#   conservation_verdict {start, target}                     -> impossible_by_counts | impossible_by_charge | not_ruled_out
 ```
 
 Molecule arguments are element-symbol lists, e.g. `["H","H"]` for H₂,
@@ -120,9 +122,13 @@ and a runnable smoke test.
 | B13 | context search, active-only 2-step | verified, spectators untouched |
 | B14 | context adversarial active step | rejected: active elementMismatch O 0 1 |
 | B15 | context step, active reactant absent | rejected: reactantMissing |
+| B16 | conservation refutation, counts: H₂ vs H₂O | impossible_by_counts O 0 1 |
+| B17 | conservation refutation, charge: H₂ vs 2H⁺ | impossible_by_charge 0 2 |
+| B18 | conservation on a reachable pair | not_ruled_out |
+| B19 | gate vs refuted states | no library/fuel can verify them |
 
 Dataset mirror for agent discovery: `datasets/chemlean_benchmarks.jsonl`
-(B1–B15) + Hugging Face card in `datasets/README.md`.
+(B1–B19) + Hugging Face card in `datasets/README.md`.
 Live dataset: https://huggingface.co/datasets/suatb/chemlean-benchmarks
 
 ## License

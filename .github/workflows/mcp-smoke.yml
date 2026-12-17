@@ -109,6 +109,25 @@ jobs:
                                       "state": [["O", "H", "H"], ["C", "O"]]}}})
           txt = miss["result"]["content"][0]["text"]
           assert "reactantMissing" in txt, txt
+          # conservation refutation (B16 counts, B17 charge, B18 not ruled out)
+          cv1 = call({"jsonrpc": "2.0", "id": 9, "method": "tools/call",
+                      "params": {"name": "conservation_verdict",
+                                 "arguments": {"start": [["H", "H"]],
+                                               "target": [["O", "H", "H"]]}}})
+          txt = cv1["result"]["content"][0]["text"]
+          assert "impossible_by_counts" in txt and '"element": "O"' in txt, txt
+          cv2 = call({"jsonrpc": "2.0", "id": 10, "method": "tools/call",
+                      "params": {"name": "conservation_verdict",
+                                 "arguments": {"start": [["H", "H"]],
+                                               "target": [["H", 1], ["H", 1]]}}})
+          txt = cv2["result"]["content"][0]["text"]
+          assert "impossible_by_charge" in txt, txt
+          cv3 = call({"jsonrpc": "2.0", "id": 11, "method": "tools/call",
+                      "params": {"name": "conservation_verdict",
+                                 "arguments": {"start": [["H", "H"], ["H", "H"], ["O", "O"]],
+                                               "target": [["O", "H", "H"], ["O", "H", "H"]]}}})
+          txt = cv3["result"]["content"][0]["text"]
+          assert "not_ruled_out" in txt, txt
           p.stdin.close()
           print("MCP SMOKE OK")
           PY

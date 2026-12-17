@@ -7,6 +7,7 @@ Exposes the kernel-checked chemistry gate as agent tools:
   propose_verified    {library, start, target, fuel}   -> verified_path | not_found | rejected
   propose_context     {library, start, target, fuel}   -> active-only steps by erasure (spectators untouched)
   check_context_step  {draft, state}                   -> applicability + active balance for one context step
+  conservation_verdict {start, target}                 -> impossible_by_counts | impossible_by_charge | not_ruled_out
 
 Molecules are element-symbol lists, e.g. ["H","H"] (H2), ["O","H","H"] (H2O).
 Optional per-atom charges: use [symbol, charge] pairs, e.g. ["H", 1].
@@ -218,6 +219,38 @@ def parse_context_reason(line):
     return out
 
 
+def parse_conservation(text):
+    """Lean Repr of ConservationVerdict -> compact dict."""
+    import re
+    text = " ".join(text.split())
+    if "notRuledOut" in text:
+        return {"result": "not_ruled_out",
+                "note": "conservation does not rule out a path; existence still needs a verified path"}
+    m = re.search(r"impossibleByCounts\s+\(?ChemLean\.Element\.(\w+)\)?\s+(\d+)\s+(\d+)", text)
+    if m:
+        return {"result": "impossible_by_counts", "element": m.group(1),
+                "startCount": int(m.group(2)), "targetCount": int(m.group(3)),
+                "reason": "every balanced step preserves element counts"}
+    m = re.search(r"impossibleByCharge\s+(-?\d+)\s+(-?\d+)", text)
+    if m:
+        return {"result": "impossible_by_charge",
+                "startCharge": int(m.group(1)), "targetCharge": int(m.group(2)),
+                "reason": "every balanced step preserves total charge"}
+    return {"result": "unparsed", "raw": text[:300]}
+
+
+def tool_conservation_verdict(args):
+    """Conservation refutation between two states (Lean
+    conservationVerdict): a proved impossibility certificate when
+    counts or charge differ, else not_ruled_out."""
+    start = args.get("start", [])
+    target = args.get("target", [])
+    expr = f"conservationVerdict {side_lean(start)} {side_lean(target)}"
+    out = " ".join(run_lean([expr]))
+    verdict = parse_conservation(out)
+    return {"tool": "conservation_verdict", **verdict}
+
+
 def tool_check_context_step(args):
     """Check one active-only draft against a state: erasure
     applicability + active balance, with a typed rejection reason."""
@@ -263,8 +296,21 @@ def tool_propose_context(args):
         return {"tool": "propose_context", "result": "verified_path",
                 "steps": len(steps), "path": steps, "rendered": rendered}
     if "ContextProposeResult.notFound" in verdict:
-        return {"tool": "propose_context", "result": "not_found",
-                "note": f"no path within fuel={fuel} (context search; impossibility needs a counts proof)"}
+        note = f"no path within fuel={fuel} (context search)"
+        out = {"tool": "propose_context", "result": "not_found", "note": note}
+        # enrich with the conservation certificate when invariants
+        # refute any balanced path (proved: conservationVerdict_sound)
+        try:
+            cv = " ".join(run_lean([
+                f"conservationVerdict {side_lean(start)} {side_lean(target)}"]))
+            parsed = parse_conservation(cv)
+            if parsed.get("result", "").startswith("impossible"):
+                out["conservation"] = parsed
+                out["note"] = (note + "; conservation refutes any balanced path: "
+                               + parsed["result"])
+        except Exception:
+            pass
+        return out
     m = re.search(r"rejectedByVerifier\s*\((.*)\)\s*$", verdict)
     if m:
         inner = parse_context_reason(m.group(1))
@@ -334,6 +380,21 @@ TOOLS = {
             "required": ["draft", "state"],
         },
         "handler": tool_check_context_step,
+    },
+    "conservation_verdict": {
+        "description": "Conservation refutation between two states: if any element count "
+                       "differs or total charge differs, returns a proved 'impossible_by_counts' / "
+                       "'impossible_by_charge' certificate (no balanced path exists at any fuel); "
+                       "otherwise 'not_ruled_out' (existence still needs a verified path).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "start": {"type": "array", "items": {"type": "array", "items": {}}},
+                "target": {"type": "array", "items": {"type": "array", "items": {}}},
+            },
+            "required": ["start", "target"],
+        },
+        "handler": tool_conservation_verdict,
     },
 }
 

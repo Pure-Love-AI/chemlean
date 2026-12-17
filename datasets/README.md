@@ -43,6 +43,10 @@ License: MIT. Code: https://github.com/Pure-Love-AI/chemlean
 | B13 | context search, active-only 2-step (MCP) | verified_path, steps 2 |
 | B14 | context adversarial active step | rejected_by_verifier, elementMismatch O 0→1 |
 | B15 | context step missing reactant | reactantMissing |
+| B16 | conservation refutation (counts) H₂ → H₂O | impossible_by_counts O 0→1 |
+| B17 | conservation refutation (charge) H₂ → 2H⁺ | impossible_by_charge 0→2 |
+| B18 | conservation on reachable pair | not_ruled_out |
+| B19 | gate blocks verified for refuted states | impossible for any library/fuel |
 
 Atom encoding: element symbols, optional `[symbol, charge]` pairs.
 `not_found` ≠ impossible — impossibility is B8's counts proof.

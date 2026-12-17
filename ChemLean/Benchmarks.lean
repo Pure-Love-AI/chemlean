@@ -2,6 +2,7 @@ import ChemLean.Examples
 import ChemLean.Propose
 import ChemLean.Context
 import ChemLean.ContextPropose
+import ChemLean.Impossible
 
 namespace ChemLean.Benchmarks
 
@@ -321,6 +322,46 @@ theorem bench_context_missing_reactant :
         [h2o, substrate]
       = some (.reactantMissing h2) := by
   decide
+
+/-- B16 (conservation refutation — counts): H₂ vs H₂O is refuted by
+the oxygen count (0 vs 1) before any search; the verdict is sound
+against all possible balanced paths via the `Reachable` conservation
+theorem. -/
+theorem bench_conservation_refutes_counts :
+    conservationVerdict [h2] [h2o] = .impossibleByCounts .O 0 1 ∧
+    ¬ Reachable [h2] [h2o] := by
+  refine ⟨by decide, ?_⟩
+  exact conservationVerdict_sound (by decide)
+
+/-- B17 (conservation refutation — charge): H₂ vs 2H⁺ balances by
+formula (2 H each side) but charge differs (0 vs 2): refuted by
+charge, not by counts. -/
+theorem bench_conservation_refutes_charge :
+    conservationVerdict [h2] [hPlus, hPlus] = .impossibleByCharge 0 2 ∧
+    ¬ Reachable [h2] [hPlus, hPlus] := by
+  refine ⟨by decide, ?_⟩
+  exact conservationVerdict_sound (by decide)
+
+/-- B18 (conservation does not over-refute): the reachable pair
+(2H₂ + O₂ → 2H₂O) passes the conservation check (`notRuledOut`) — the
+verdict only refutes real invariant violations. -/
+theorem bench_conservation_permits_reachable :
+    conservationVerdict [h2, h2, o2] [h2o, h2o] = .notRuledOut := by
+  decide
+
+/-- B19 (conservation + context gate): no context search, for any
+library or fuel, can verify a path between states whose conservation
+verdict is a refutation. Gate `.verified` forces `notRuledOut`. -/
+theorem bench_conservation_blocks_context_verified
+    (lib : List ContextCandidate) (fuel : Nat)
+    (path : List ContextCandidate) :
+    proposeContextVerified lib fuel [h2] [h2o] ≠ .verified path := by
+  intro h
+  have hv := conservationVerdict_of_context_verified h
+  have hb : conservationVerdict [h2] [h2o]
+      = .impossibleByCounts .O 0 1 := by decide
+  rw [hb] at hv
+  exact absurd hv (by decide)
 
 /-- Honest labeling: the bad library does *not* satisfy the invariant
 (the prove-by-decide dual of benchLib_balanced). -/

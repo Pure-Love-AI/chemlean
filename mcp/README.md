@@ -79,6 +79,23 @@ applicability + active balance), e.g.:
 → `{"accepted": false, "reason": "reactantMissing", "scope": "context"}`.
 Accepted active-unbalanced drafts return the element/charge witness.
 
+### `conservation_verdict`
+
+Conservation refutation between two states: if any element count
+differs or total charge differs, returns a **proved impossible**
+certificate (no balanced path exists at any fuel); otherwise
+`not_ruled_out` (existence still needs a verified path).
+
+```json
+{"start": [["H","H"]], "target": [["O","H","H"]]}
+```
+
+→ `{"result": "impossible_by_counts", "element": "O",
+"startCount": 0, "targetCount": 1, ...}`.
+
+`propose_context`'s `not_found` responses automatically include this
+`conservation` field when invariants refute a path.
+
 ## Smoke test (Windows)
 
 ```powershell

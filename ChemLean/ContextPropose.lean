@@ -372,6 +372,68 @@ theorem proposeContextVerified_sound {lib : List ContextCandidate}
             simp at h
   exact searchContextPath_checks hbal hsearch
 
+/-- Gate acceptance alone (no library invariant): `.verified` means
+the gate itself replayed the path from `s` (`checkContextPath = none`).
+Runtime behavior is exactly this — the gate re-checks every path. -/
+theorem proposeContextVerified_gate_checked {lib : List ContextCandidate}
+    {fuel : Nat} {s t : List Molecule} {path : List ContextCandidate}
+    (h : proposeContextVerified lib fuel s t = .verified path) :
+    checkContextPath s path = none := by
+  unfold proposeContextVerified at h
+  cases hs : searchContextPath lib fuel s t with
+  | none => simp [hs] at h
+  | some p =>
+      rw [hs] at h
+      cases hp : checkContextPath s p with
+      | none =>
+          simp only [hp] at h
+          simp only [ContextProposeResult.verified.injEq] at h
+          rw [h] at hp
+          exact hp
+      | some r =>
+          simp only [hp] at h
+          simp at h
+
+/-- Gate acceptance extracts the found search path. -/
+theorem proposeContextVerified_search {lib : List ContextCandidate}
+    {fuel : Nat} {s t : List Molecule} {path : List ContextCandidate}
+    (h : proposeContextVerified lib fuel s t = .verified path) :
+    searchContextPath lib fuel s t = some path := by
+  unfold proposeContextVerified at h
+  cases hs : searchContextPath lib fuel s t with
+  | none => simp [hs] at h
+  | some p =>
+      rw [hs] at h
+      cases hp : checkContextPath s p with
+      | none =>
+          simp only [hp] at h
+          simp only [ContextProposeResult.verified.injEq] at h
+          rw [h]
+      | some r =>
+          simp only [hp] at h
+          simp at h
+
+/-- Unconditional gate reachability: `.verified` alone (no library
+invariant) gives `Reachable s t` — replay-accepted paths thread to the
+target and every accepted step promotes to a `BalancedReaction`. -/
+theorem proposeContextVerified_reachable_gate {lib : List ContextCandidate}
+    {fuel : Nat} {s t : List Molecule} {path : List ContextCandidate}
+    (h : proposeContextVerified lib fuel s t = .verified path) :
+    Reachable s t := by
+  have hcheck : checkContextPath s path = none :=
+    proposeContextVerified_gate_checked h
+  have hsearch : searchContextPath lib fuel s t = some path :=
+    proposeContextVerified_search h
+  have hcheck0 : checkContextPathAux 0 s path = none := hcheck
+  obtain ⟨t', hrun', hreach⟩ :=
+    checkContextPathAux_run_reachable 0 s path hcheck0
+  have hrun : runContextPath s path = some t :=
+    searchContextPath_run hsearch
+  rw [hrun] at hrun'
+  have ht : t = t' := Option.some.inj hrun'
+  subst ht
+  exact hreach
+
 /-- Strong context soundness: a verified context path is a core
 `Reachable` chain from start to target — spectators cancel by the
 apply bridge at every step, so conservation holds wholesale. -/
